@@ -11,6 +11,10 @@ from pydantic import WithJsonSchema
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ingestion_api.api.dependencies.auth import require_role
+from ingestion_api.api.dependencies.rate_limit import (
+    require_rate_limit,
+)
+from ingestion_api.api.dependencies.rate_limit_policies import INGESTION_RATE_LIMIT
 from ingestion_api.core.config import settings
 from ingestion_api.core.database import get_db
 from ingestion_api.core.logging import get_logger
@@ -51,7 +55,7 @@ def get_embedding_service():
     return SentenceTransformerEmbeddingService(model_name=settings.embedding_model)
 
 
-@router.post("/documents")
+@router.post("/documents", dependencies=[Depends(require_rate_limit(INGESTION_RATE_LIMIT))])
 async def upload_documents(files: UploadedFiles, session: Annotated[AsyncSession, Depends(get_db)]):
     upload_dir = Path(settings.upload_dir)
     upload_dir.mkdir(parents=True, exist_ok=True)

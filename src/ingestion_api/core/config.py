@@ -52,6 +52,18 @@ class Settings(BaseSettings):
 
     login_rate_limit_window_seconds: int = 60
 
+    search_rate_limit: int = 30
+    search_rate_limit_window_seconds: int = 60
+
+    ingestion_rate_limit: int = 10
+    ingestion_rate_limit_window_seconds: int = 3600
+
+    reindex_rate_limit: int = 10
+    reindex_rate_limit_window_seconds: int = 3600
+
+    retry_rate_limit: int = 10
+    retry_rate_limit_window_seconds: int = 3600
+
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 
 
