@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import PositiveInt
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -63,6 +64,12 @@ class Settings(BaseSettings):
 
     retry_rate_limit: int = 10
     retry_rate_limit_window_seconds: int = 3600
+
+    # upload limits
+    upload_max_files: PositiveInt = 10
+    upload_max_files_size_bytes: PositiveInt = 50 * 1024 * 1024  # 50 MB
+    upload_max_total_size_bytes: PositiveInt = 200 * 1024 * 1024  # 200 MB
+    upload_chunk_size_bytes: PositiveInt = 5 * 1024 * 1024  # 5 MB
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 
