@@ -9,7 +9,6 @@ class UploadLimitExceededError(Exception):
     """Raised when the upload limit is exceeded."""
 
 
-
 @dataclass(frozen=True)
 class UploadMetadata:
     size: int
