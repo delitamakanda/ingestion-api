@@ -5,6 +5,8 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ingestion_api.api.dependencies.auth import require_role
+from ingestion_api.api.dependencies.quota import require_quota
+from ingestion_api.api.dependencies.quota_policies import RETRY_QUOTA
 from ingestion_api.api.dependencies.rate_limit import require_rate_limit
 from ingestion_api.api.dependencies.rate_limit_policies import RETRY_RATE_LIMIT
 from ingestion_api.core.database import get_db
@@ -43,7 +45,9 @@ async def list_jobs(session: DatabaseSession, status: JobStatus | None = None):
 
 
 @router.post(
-    "/{job_id}/retry", response_model=JobResponse, dependencies=[Depends(require_rate_limit(RETRY_RATE_LIMIT))]
+    "/{job_id}/retry",
+    response_model=JobResponse,
+    dependencies=[Depends(require_rate_limit(RETRY_RATE_LIMIT)), Depends(require_quota(RETRY_QUOTA))],
 )
 async def retry_job(job_id: UUID, session: DatabaseSession):
     job_repository = JobRepository(session)

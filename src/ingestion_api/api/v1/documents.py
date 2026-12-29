@@ -6,6 +6,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ingestion_api.api.dependencies.auth import require_role
+from ingestion_api.api.dependencies.quota import require_quota
+from ingestion_api.api.dependencies.quota_policies import REINDEX_QUOTA
 from ingestion_api.api.dependencies.rate_limit import require_rate_limit
 from ingestion_api.api.dependencies.rate_limit_policies import REINDEX_RATE_LIMIT
 from ingestion_api.core.database import get_db
@@ -49,7 +51,11 @@ async def get_document_chunks(document_id: UUID, db: DatabaseSession):
 @router.post(
     "/{document_id}/reindex",
     status_code=202,
-    dependencies=[Depends(require_role(UserRole.ADMIN)), Depends(require_rate_limit(REINDEX_RATE_LIMIT))],
+    dependencies=[
+        Depends(require_role(UserRole.ADMIN)),
+        Depends(require_rate_limit(REINDEX_RATE_LIMIT)),
+        Depends(require_quota(REINDEX_QUOTA)),
+    ],
 )
 async def reindex_document(document_id: UUID, db: DatabaseSession):
     job_repository = JobRepository(db)

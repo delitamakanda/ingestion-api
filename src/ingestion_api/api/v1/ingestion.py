@@ -9,8 +9,10 @@ from fastapi import UploadFile as FastAPIUploadFile
 from pydantic import WithJsonSchema
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ingestion_api.api.dependencies.auth import require_role
+from ingestion_api.api.dependencies.auth import CurrentUser, require_role
+from ingestion_api.api.dependencies.ingestion_quota import enforce_ingestion_quota
 from ingestion_api.api.dependencies.rate_limit import (
+    RedisClient,
     require_rate_limit,
 )
 from ingestion_api.api.dependencies.rate_limit_policies import INGESTION_RATE_LIMIT
@@ -56,7 +58,12 @@ def get_embedding_service():
 
 
 @router.post("/documents", dependencies=[Depends(require_rate_limit(INGESTION_RATE_LIMIT))])
-async def upload_documents(files: UploadedFiles, session: Annotated[AsyncSession, Depends(get_db)]):
+async def upload_documents(
+    files: UploadedFiles,
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: CurrentUser,
+    redis: RedisClient,
+):
     try:
         metadata = await asyncio.to_thread(
             inspect_upload_batch,
@@ -68,6 +75,13 @@ async def upload_documents(files: UploadedFiles, session: Annotated[AsyncSession
         )
     except UploadLimitExceededError as e:
         raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail=str(e)) from e
+
+    await enforce_ingestion_quota(
+        redis=redis,
+        user_id=current_user.id,
+        document_count=len(metadata),
+        total_bytes=sum(item.size for item in metadata),
+    )
 
     upload_dir = Path(settings.upload_dir)
     upload_dir.mkdir(parents=True, exist_ok=True)
