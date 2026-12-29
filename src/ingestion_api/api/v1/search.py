@@ -5,6 +5,8 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ingestion_api.api.dependencies.auth import require_role
+from ingestion_api.api.dependencies.quota import require_quota
+from ingestion_api.api.dependencies.quota_policies import SEARCH_QUOTA
 from ingestion_api.api.dependencies.rate_limit import require_rate_limit
 from ingestion_api.api.dependencies.rate_limit_policies import SEARCH_RATE_LIMIT
 from ingestion_api.core.config import settings
@@ -76,7 +78,11 @@ SearchRouterDependency = Annotated[SearchRouter, Depends(get_search_router)]
 router = APIRouter(
     prefix="/search",
     tags=["search"],
-    dependencies=[Depends(require_role(UserRole.USER, UserRole.ADMIN)), Depends(require_rate_limit(SEARCH_RATE_LIMIT))],
+    dependencies=[
+        Depends(require_role(UserRole.USER, UserRole.ADMIN)),
+        Depends(require_rate_limit(SEARCH_RATE_LIMIT)),
+        Depends(require_quota(SEARCH_QUOTA)),
+    ],
 )
 
 
