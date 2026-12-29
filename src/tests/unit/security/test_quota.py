@@ -23,4 +23,4 @@ def test_get_daily_window_year_transition():
 
 def test_daily_window_rejects_naive_datetime():
     with pytest.raises(ValueError):
-        get_daily_window(datetime(2026, 12, 29)) # noqa: DTZ001
+        get_daily_window(datetime(2026, 12, 29))  # noqa: DTZ001
