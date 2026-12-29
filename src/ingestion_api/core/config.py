@@ -71,6 +71,13 @@ class Settings(BaseSettings):
     upload_max_total_size_bytes: PositiveInt = 200 * 1024 * 1024  # 200 MB
     upload_chunk_size_bytes: PositiveInt = 5 * 1024 * 1024  # 5 MB
 
+    # daily quota limits
+    daily_search_quota: PositiveInt = 500
+    daily_document_quota: PositiveInt = 100
+    daily_upload_bytes_quota: PositiveInt = 1024 * 1024 * 1024  # 1 GB
+    daily_reindex_quota: PositiveInt = 50
+    daily_retry_quota: PositiveInt = 50
+
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
 
 
