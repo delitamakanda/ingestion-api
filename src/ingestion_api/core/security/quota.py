@@ -33,8 +33,8 @@ class QuotaConsumption:
     amount: int
 
     def __post_init__(self):
-        if self.amount < 1 or self.limit < 1:
-            raise ValueError("Invalid quota policy: amount must be a positive integer.")
+        if self.amount < 0 or self.limit < 1:
+            raise ValueError("Invalid quota policy: amount must be a non-negative integer.")
 
 
 @dataclass(frozen=True)
@@ -42,6 +42,31 @@ class MultiQuotaResult:
     allowed: bool
     resources: dict[QuotaResource, QuotaResult]
     exceeded: tuple[QuotaResource, ...]
+
+
+@dataclass(frozen=True)
+class QuotaUsage:
+    resource: QuotaResource
+    limit: int
+    used: int
+
+    @property
+    def remaining(self) -> int:
+        return max(0, self.limit - self.used)
+
+    @property
+    def exhausted(self) -> int:
+        return self.used >= self.limit
+
+
+@dataclass(frozen=True)
+class DailyQuotaSnapshot:
+    reset_at: datetime
+    resources: list[QuotaUsage]
+
+
+def build_quota_key(user_id: UUID, resource: QuotaResource, day: str) -> str:
+    return f"quota:daily:{user_id}:{resource.value}:{day}"
 
 
 def get_daily_window(now: datetime | None = None) -> tuple[str, datetime]:
@@ -152,7 +177,7 @@ class RedisQuotaManager:
         for _ in range(2):
             day, reset_at = get_daily_window()
 
-            key = f"quota:daily:{user_id}:{resource.value}:{day}"
+            key = build_quota_key(user_id=user_id, resource=resource, day=day)
 
             result = await cast(
                 Awaitable[list[int]],
@@ -201,7 +226,7 @@ class RedisQuotaManager:
         for _ in range(2):
             day, reset_at = get_daily_window()
 
-            keys = [f"quota:daily:{user_id}:{item.resource.value}:{day}" for item in consumptions]
+            keys = [build_quota_key(user_id=user_id, resource=item.resource, day=day) for item in consumptions]
 
             arguments = [str(int(reset_at.timestamp()))]
 
@@ -261,3 +286,39 @@ class RedisQuotaManager:
             )
 
         raise RuntimeError("Failed to consume quotas after retrying due to quota window reset.")
+
+    async def get_usage(self, *, user_id: UUID, limits: dict[QuotaResource, int]) -> DailyQuotaSnapshot:
+        if not limits:
+            raise ValueError("No limits provided for usage retrieval.")
+
+        if any(limit < 1 for limit in limits.values()):
+            raise ValueError("Invalid quota policy: limits must be positive integers.")
+
+        resources = list(limits)
+
+        for _ in range(2):
+            day, reset_at = get_daily_window()
+
+            keys = [build_quota_key(user_id=user_id, resource=resource, day=day) for resource in resources]
+
+            values = await self.redis_client.mget(*keys)
+
+            current_day, _ = get_daily_window()
+            if current_day != day:
+                continue  # Retry if the quota window has reset
+
+            usages = [
+                QuotaUsage(
+                    resource=resource,
+                    limit=limits[resource],
+                    used=int(value) if value is not None else 0,
+                )
+                for resource, value in zip(resources, values, strict=True)
+            ]
+
+            return DailyQuotaSnapshot(
+                reset_at=reset_at,
+                resources=usages,
+            )
+
+        raise RuntimeError("Failed to retrieve quota usage after retrying due to quota window reset.")
