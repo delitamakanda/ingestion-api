@@ -52,3 +52,15 @@ RERANKER_CANDIDATES = Histogram(
     "reranker_candidates",
     "Number of candidates returned by reranker requests",
 )
+
+LLM_TOKENS_TOTAL = Counter(
+    "llm_tokens_total",
+    "Total number of tokens used by LLM requests",
+    ["provider", "model", "token_type"],
+)
+
+LLM_USAGE_MISSING_TOTAL = Counter(
+    "llm_usage_missing_total",
+    "LLM Responses without usage information",
+    ["provider", "model"],
+)
